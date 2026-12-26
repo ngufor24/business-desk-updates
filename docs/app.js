@@ -33,6 +33,10 @@
     'The computer has not sent anything for more than an hour. It may be off or without internet.': "L'ordinateur n'a rien envoyé depuis plus d'une heure. Il est peut-être éteint ou sans internet.",
     'The Business Desk plan has ended. New figures come again when it is renewed.': 'La formule Business Desk est terminée. Les nouveaux chiffres reviendront après le renouvellement.',
     'This phone can no longer read the figures. If it lasts, link it again on the computer.': "Ce téléphone ne peut plus lire les chiffres. Si cela dure, liez-le à nouveau sur l'ordinateur.",
+    'Install on this phone': 'Installer sur ce téléphone', 'Business Desk opens like an app, from its own icon. It uses almost no space.': "Business Desk s'ouvre comme une application, avec sa propre icône. Elle ne prend presque pas de place.", 'Install': 'Installer', 'Not now': 'Plus tard', 'Back': 'Retour',
+    'Touch the three dots ⋮ of the browser, at the top or at the bottom.': 'Touchez les trois points ⋮ du navigateur, en haut ou en bas.', 'Touch "Install app" or "Add to Home screen".': "Touchez « Installer l'application » ou « Ajouter à l'écran d'accueil ».", 'Open the Business Desk icon and type your PIN.': "Ouvrez l'icône Business Desk et tapez votre code PIN.",
+    'If the icon is already on this phone, there is nothing to do.': "Si l'icône est déjà sur ce téléphone, il n'y a rien à faire.",
+    'On an iPhone, the installed page must be linked once more.': "Sur iPhone, la page installée doit être liée encore une fois.", 'On the computer, make a new link and open it on this iPhone. It shows you the steps.': "Sur l'ordinateur, faites un nouveau lien et ouvrez-le sur cet iPhone. Il vous montre les étapes.",
     'Results': 'Résultats', 'Projects': 'Projets', 'Reminders': 'Rappels', 'In progress': 'En cours', 'Future projects': 'Projets à venir', 'On hold': 'En pause',
     'Nothing to remember in the next days.': 'Rien à retenir pour les prochains jours.', 'No projects are open.': "Aucun projet n'est ouvert.", 'Record them on the computer: Projects → New project.': "Enregistrez-les sur l'ordinateur : Projets → Nouveau projet.",
     'Planned start': 'Début prévu', 'End date of the project': 'Date de fin du projet', 'Task': 'Tâche', 'Tasks': 'Tâches', 'Invoice {n} not paid: {m}': 'Facture {n} non payée : {m}', 'Over the budget by {m}': 'Budget dépassé de {m}',
@@ -112,6 +116,23 @@
   const phoneKind = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? 'Android' : 'Browser'; };
   const isApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const readLink = s => { const m = String(s || '').trim().match(/#p=([0-9a-f]{32})\.([A-Za-z0-9_-]{43})$/); return m ? { id: m[1], key: m[2], url: `${location.origin}${location.pathname}${m[0]}` } : null; };
+
+  // ---------- install ----------
+  // Android's browser hands over its own install window; without it (already refused, other browser) the steps are shown.
+  let ask = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; });
+  window.addEventListener('appinstalled', () => { ask = null; hideInstall(); if (me && data) show(); });
+  const hideInstall = () => { try { LS.set('bdp-noinst', '1'); } catch { } };
+  async function install(back) {
+    if (!ask) { installHelp(back); return; }
+    const e = ask; ask = null;   // it can be used only once
+    try { await e.prompt(); const c = await e.userChoice; if (c && c.outcome === 'accepted') { hideInstall(); if (me && data) show(); } } catch { installHelp(back); }
+  }
+  function installHelp(back) {
+    again = () => installHelp(back); const ios = /iPhone|iPad/.test(phoneKind());
+    screen(`<h1>${t('Install on this phone')}</h1>${ios ? `<p>${t('On an iPhone, the installed page must be linked once more.')} ${t('On the computer, make a new link and open it on this iPhone. It shows you the steps.')}</p>` : `<ol><li>${t('Touch the three dots ⋮ of the browser, at the top or at the bottom.')}</li><li>${t('Touch "Install app" or "Add to Home screen".')}</li><li>${t('Open the Business Desk icon and type your PIN.')}</li></ol><p>${t('If the icon is already on this phone, there is nothing to do.')}</p>`}<button class="btn" type="button" id="bk">${t('Back')}</button>`);
+    $('#bk').onclick = back;
+  }
 
   // ---------- screens before the figures ----------
   function screen(html) {
@@ -266,7 +287,7 @@
   function show() {
     again = show;
     const head = `<header><div class="row"><h1>${esc(data ? data.name : 'Business Desk')}</h1><button id="lg" type="button" aria-label="${lang === 'fr' ? 'English' : 'Français'}">${lang === 'fr' ? 'EN' : 'FR'}</button><button id="rf" type="button" aria-label="${t('Refresh')}" ${loading ? 'disabled' : ''}>⟳</button></div></header>`;
-    const foot = `<p class="foot"><button class="btn ghost" type="button" id="lk">${t('Lock')}</button><button class="lang" type="button" id="fg">${t('Remove from this phone')}</button></p>`;
+    const foot = `<p class="foot"><button class="btn ghost" type="button" id="lk">${t('Lock')}</button>${isApp() ? '' : `<button class="btn ghost" type="button" id="in2">${t('Install on this phone')}</button>`}<button class="lang" type="button" id="fg">${t('Remove from this phone')}</button></p>`;
     const warn = m => `<p class="note" role="status">${t(m)}</p>`;
     let body;
     if (!data) body = problem ? warn(problem === 'offline' ? 'No internet. Check the connection and try again.' : 'This phone can no longer read the figures. If it lasts, link it again on the computer.') : `<p class="mute">${t('Waiting for the first figures…')}</p>`;
@@ -286,6 +307,7 @@
       const seen = b => b.closed ? t('Closed') : b.own ? '' : b.last ? t('data of {t}', { t: new Date(b.last).toLocaleString(loc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : t('nothing received yet');
       body = `<p class="when">${t('Last figures from the computer: {t} ({a})', { t: `<b>${esc(time)}</b>`, a: ago(age) })}</p>
       ${problem === 'offline' ? warn('No internet on this phone. These are the last figures it received.') : problem ? warn('This phone can no longer read the figures. If it lasts, link it again on the computer.') : data.paid === false ? warn('The Business Desk plan has ended. New figures come again when it is renewed.') : age > 65 * 60000 ? warn('The computer has not sent anything for more than an hour. It may be off or without internet.') : ''}
+      ${isApp() || LS.get('bdp-noinst') ? '' : `<div class="card" id="inst"><h2>${t('Install on this phone')}</h2><p class="mute">${t('Business Desk opens like an app, from its own icon. It uses almost no space.')}</p><div class="two"><button class="btn ghost" type="button" id="in0">${t('Not now')}</button><button class="btn" type="button" id="in1">${t('Install')}</button></div></div>`}
       ${data.proj ? `<div class="seg"><button type="button" data-pg="money" aria-pressed="${page === 'money'}">${t('Results')}</button><button type="button" data-pg="proj" aria-pressed="${page === 'proj'}">${t('Projects')}${rem.length ? ` <em>${rem.length}</em>` : ''}</button></div>` : ''}
       ${page === 'proj' ? projectsPage(rem) : `${many ? `<label class="sel">${t('Branch')}<select id="br"><option value="*">${t('All branches')}</option>${data.br.map(b => `<option value="${esc(b.id)}" ${branch === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : ''}
       <div class="tabs">${Object.keys(PER).map(k => `<button type="button" data-p="${k}" aria-pressed="${period === k}">${name(k)}</button>`).join('')}</div>
@@ -303,6 +325,8 @@
     app.querySelectorAll('[data-w]').forEach(b => { b.style.width = `${b.dataset.w}%`; });   // set here: the page allows no style in the HTML
     app.querySelectorAll('[data-pg]').forEach(b => { b.onclick = () => { page = b.dataset.pg; show(); window.scrollTo(0, 0); }; });
     app.querySelectorAll('[data-pj]').forEach(b => { b.onclick = () => { opened = opened === b.dataset.pj ? '' : b.dataset.pj; show(); }; });
+    if ($('#in0')) $('#in0').onclick = () => { hideInstall(); show(); };
+    for (const i of ['#in1', '#in2']) if ($(i)) $(i).onclick = () => install(show);
     if ($('#ar')) $('#ar').onclick = () => { allRem = true; show(); };
     if ($('#br')) $('#br').onchange = e => { branch = e.target.value; show(); };
     app.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => { period = b.dataset.p; show(); }; });

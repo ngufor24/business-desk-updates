@@ -14,7 +14,7 @@ import gzip, hashlib, json, os, subprocess, sys, urllib.error, urllib.request
 PROJECT = SITE = 'hotel-desk-ceb5f'
 SOURCE = os.environ.get('PHONE_SOURCE', 'https://raw.githubusercontent.com/ngufor24/business-desk-updates/main/docs/')
 API = os.environ.get('PHONE_API', 'https://firebasehosting.googleapis.com/v1beta1')
-PAGES = {'business': ['index.html', 'app.js', 'style.css', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']}
+PAGES = {'business': ['index.html', 'app.js', 'style.css', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-mask.png']}
 CONFIG = {
     'redirects': [{'glob': '/', 'statusCode': 302, 'location': '/business/'}],
     'headers': [{'glob': '**', 'headers': {
