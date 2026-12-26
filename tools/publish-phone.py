@@ -2,6 +2,7 @@
 """Puts the owner's phone pages (folder docs/ of this repository) on Firebase Hosting, one folder per product:
 https://hotel-desk-ceb5f.web.app/business/   from docs/
 https://hotel-desk-ceb5f.web.app/hotel/      from docs/hotel/
+https://hotel-desk-ceb5f.web.app/health/     from docs/health/
 
 GitHub Pages is not reachable on some mobile networks; Google's servers are.
 Run it in Google Cloud Shell (https://shell.cloud.google.com), signed in with the Google account that owns the
@@ -20,6 +21,7 @@ FILES = ['index.html', 'app.js', 'style.css', 'sw.js', 'manifest.webmanifest', '
 PAGES = {
     'business': '',
     'hotel': 'hotel/',
+    'health': 'health/',
 }
 CONFIG = {
     'redirects': [{'glob': '/', 'statusCode': 302, 'location': '/business/'}],
