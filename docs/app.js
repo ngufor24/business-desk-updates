@@ -33,6 +33,12 @@
     'The computer has not sent anything for more than an hour. It may be off or without internet.': "L'ordinateur n'a rien envoyé depuis plus d'une heure. Il est peut-être éteint ou sans internet.",
     'The Business Desk plan has ended. New figures come again when it is renewed.': 'La formule Business Desk est terminée. Les nouveaux chiffres reviendront après le renouvellement.',
     'This phone can no longer read the figures. If it lasts, link it again on the computer.': "Ce téléphone ne peut plus lire les chiffres. Si cela dure, liez-le à nouveau sur l'ordinateur.",
+    'Results': 'Résultats', 'Projects': 'Projets', 'Reminders': 'Rappels', 'In progress': 'En cours', 'Future projects': 'Projets à venir', 'On hold': 'En pause',
+    'Nothing to remember in the next days.': 'Rien à retenir pour les prochains jours.', 'No projects are open.': "Aucun projet n'est ouvert.", 'Record them on the computer: Projects → New project.': "Enregistrez-les sur l'ordinateur : Projets → Nouveau projet.",
+    'Planned start': 'Début prévu', 'End date of the project': 'Date de fin du projet', 'Task': 'Tâche', 'Tasks': 'Tâches', 'Invoice {n} not paid: {m}': 'Facture {n} non payée : {m}', 'Over the budget by {m}': 'Budget dépassé de {m}',
+    '1 day late': '1 jour de retard', '{n} days late': '{n} jours de retard', 'today': "aujourd'hui", 'tomorrow': 'demain', 'in {n} days': 'dans {n} jours', 'Show all ({n})': 'Tout afficher ({n})',
+    'Start': 'Début', 'End': 'Fin', 'starts {d}': 'début {d}', 'ends {d}': 'fin {d}', 'Tasks done: {a}/{b}': 'Tâches faites : {a}/{b}', 'Led by': 'Responsable', 'Budget': 'Budget', 'Spent': 'Dépensé', '{n} % of the budget spent': '{n} % du budget dépensé', 'Agreed price': 'Prix convenu', 'Invoiced': 'Facturé', 'Still owed by the client': 'Reste dû par le client', 'Profit so far': "Bénéfice à ce jour", 'started': 'commencée', 'and {n} more': 'et {n} autres',
+    'Projects count every branch.': 'Les projets comptent toutes les agences.', 'Reminders appear here when you open the page.': "Les rappels apparaissent ici quand vous ouvrez la page.",
     'Today': "Aujourd'hui", 'Yesterday': 'Hier', '7 days': '7 jours', 'This month': 'Ce mois', 'Last month': 'Mois dernier',
     'Branch': 'Agence', 'All branches': 'Toutes les agences', 'Branches': 'Agences', 'Closed': 'Fermée', 'data of {t}': 'données de {t}', 'nothing received yet': 'rien reçu encore',
     'Sales': 'Ventes', '{n} receipts': '{n} reçus', '1 receipt': '1 reçu', '{n} items sold': '{n} articles vendus', 'Cash in the till': 'En caisse', 'Cash in minus cash out': 'Entrées moins sorties de caisse', 'Expenses': 'Dépenses', 'Profit': 'Bénéfice', 'Sales per day': 'Ventes par jour',
@@ -102,7 +108,7 @@
   }
 
   // ---------- state ----------
-  let me = null, tok = null, data = null, sentAt = 0, problem = '', loading = false, period = 'day', branch = '*', picked = '', hiddenAt = 0;
+  let me = null, tok = null, data = null, sentAt = 0, problem = '', loading = false, period = 'day', branch = '*', picked = '', hiddenAt = 0, page = 'money', opened = '', allRem = false;
   const phoneKind = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? 'Android' : 'Browser'; };
   const isApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const readLink = s => { const m = String(s || '').trim().match(/#p=([0-9a-f]{32})\.([A-Za-z0-9_-]{43})$/); return m ? { id: m[1], key: m[2], url: `${location.origin}${location.pathname}${m[0]}` } : null; };
@@ -221,6 +227,42 @@
     <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('Sales of the last 14 days')}"><line x1="0" x2="${W}" y1="${base}" y2="${base}"/>${bars}</svg>
     <details><summary>${t('Show as a list')}</summary><table>${days.map((d, i) => `<tr><td>${esc(day(d))}</td><td class="num">${money(v[i])}</td></tr>`).reverse().join('')}</table></details></div>`;
   }
+  // ---------- projects ----------
+  // Same rules as the dashboard of the computer, with the date of this phone: right even when the computer is off.
+  const daysTo = d => Math.round((parse(d) - parse(ymd(new Date()))) / 864e5);
+  const due = d => { const n = daysTo(d); return n < 0 ? t(n === -1 ? '1 day late' : '{n} days late', { n: -n }) : n === 0 ? t('today') : n === 1 ? t('tomorrow') : t('in {n} days', { n }); };
+  const future = p => p.st === 'planned' || (p.st === 'active' && p.s > ymd(new Date()));
+  function reminders() {
+    const out = [], put = (p, d, text, within) => { if (d && daysTo(d) <= within) out.push({ p, d, text }); };
+    for (const p of data.proj || []) {
+      for (const [d, x] of p.r) put(p, d, `<b>${esc(x)}</b>`, 7);
+      if (future(p)) put(p, p.s, t('Planned start'), 14);
+      put(p, p.e, t('End date of the project'), 7);
+      for (const [x, , d] of p.t) put(p, d, `${t('Task')}: ${esc(x)}`, 7);
+      for (const [n, d, m] of p.i) put(p, d, t('Invoice {n} not paid: {m}', { n: esc(n), m: money(m) }), 0);
+      if (p.b && p.sp > p.b) out.push({ p, d: '', text: t('Over the budget by {m}', { m: money(p.sp - p.b) }) });
+    }
+    const now = ymd(new Date()); return out.sort((a, b) => (a.d || now).localeCompare(b.d || now));
+  }
+  function projectsPage(rem) {
+    const list = data.proj, dm = d => esc(day(d, { day: 'numeric', month: 'short', year: 'numeric' }));
+    const row = p => {
+      const pct = p.b ? Math.round(p.sp / p.b * 100) : 0, on = opened === p.id;
+      const line = [p.c && esc(p.c), future(p) ? p.s && t('starts {d}', { d: dm(p.s) }) : p.e && t('ends {d}', { d: dm(p.e) }), p.tn && t('Tasks done: {a}/{b}', { a: p.td, b: p.tn })].filter(Boolean).join(' · ');
+      const kv = [['Start', p.s && dm(p.s)], ['End', p.e && dm(p.e)], ['Led by', esc(p.l)], ['Budget', p.b && money(p.b)], ['Spent', p.sp && money(p.sp)], ['Agreed price', p.k && money(p.k)], ['Invoiced', p.inv && money(p.inv)], ['Still owed by the client', p.own > 0 && money(p.own)], ['Profit so far', (p.inv || p.sp) && `<span class="${p.pf < 0 ? 'bad' : 'ok'}">${money(p.pf)}</span>`]].filter(x => x[1]);
+      return `<button type="button" class="pj" data-pj="${esc(p.id)}" aria-expanded="${on}"><b>${esc(p.n)}</b><small>${line}</small>${p.b && p.sp ? `<span class="meter"><i class="${pct > 100 ? 'over' : ''}" data-w="${Math.min(100, pct)}"></i></span><small class="${pct > 100 ? 'bad' : ''}">${t('{n} % of the budget spent', { n: num(pct) })}</small>` : ''}</button>
+      ${on ? `<div class="det">${p.d ? `<p class="mute">${esc(p.d)}</p>` : ''}<table>${kv.map(([k, v]) => `<tr><td>${t(k)}</td><td class="num">${v}</td></tr>`).join('')}</table>
+        ${p.r.length ? `<h2>${t('Reminders')}</h2><table>${p.r.map(([d, x]) => `<tr><td>${esc(x)}</td><td class="num">${dm(d)}<small class="${daysTo(d) < 0 ? 'bad' : ''}">${due(d)}</small></td></tr>`).join('')}</table>` : ''}
+        ${p.t.length ? `<h2>${t('Tasks')}</h2><table>${p.t.map(([x, w, d, s]) => `<tr><td>${esc(x)}${w || s ? `<small>${[esc(w), s && t('started')].filter(Boolean).join(' · ')}</small>` : ''}</td><td class="num">${d ? `${dm(d)}<small class="${daysTo(d) < 0 ? 'bad' : ''}">${due(d)}</small>` : ''}</td></tr>`).join('')}</table>${p.tn - p.td > p.t.length ? `<p class="mute">${t('and {n} more on the computer', { n: p.tn - p.td - p.t.length })}</p>` : ''}` : ''}</div>` : ''}`;
+    };
+    const group = (title, l) => l.length ? `<div class="card"><h2>${t(title)} (${l.length})</h2>${l.map(row).join('')}</div>` : '';
+    const shown = allRem ? rem : rem.slice(0, 8);
+    return `<div class="card" id="rem"><h2>${t('Reminders')}${rem.length ? ` (${rem.length})` : ''}</h2>${rem.length ? `<table>${shown.map(x => `<tr><td>${x.text}<small>${esc(x.p.n)}</small></td><td class="num">${x.d ? `<b class="${daysTo(x.d) < 0 ? 'bad' : ''}">${due(x.d)}</b><small>${dm(x.d)}</small>` : ''}</td></tr>`).join('')}</table>${rem.length > shown.length ? `<button class="btn ghost" type="button" id="ar">${t('Show all ({n})', { n: rem.length })}</button>` : ''}` : `<p class="mute">${t('Nothing to remember in the next days.')}</p>`}</div>
+    ${list.length ? '' : `<div class="card"><p class="mute">${t('No projects are open.')} ${t('Record them on the computer: Projects → New project.')}</p></div>`}
+    ${group('In progress', list.filter(p => p.st !== 'hold' && !future(p)))}${group('Future projects', list.filter(future).sort((a, b) => (a.s || '9').localeCompare(b.s || '9')))}${group('On hold', list.filter(p => p.st === 'hold'))}
+    ${data.projN > list.length ? `<p class="when">${t('and {n} more on the computer', { n: data.projN - list.length })}</p>` : ''}
+    <p class="when">${data.br.length > 1 ? t('Projects count every branch.') + ' ' : ''}${t('Reminders appear here when you open the page.')}</p>`;
+  }
   function show() {
     again = show;
     const head = `<header><div class="row"><h1>${esc(data ? data.name : 'Business Desk')}</h1><button id="lg" type="button" aria-label="${lang === 'fr' ? 'English' : 'Français'}">${lang === 'fr' ? 'EN' : 'FR'}</button><button id="rf" type="button" aria-label="${t('Refresh')}" ${loading ? 'disabled' : ''}>⟳</button></div></header>`;
@@ -239,11 +281,13 @@
       const who = {}; for (const b of list) for (const [n, v] of b.debtors) { const k = n.toLowerCase(); (who[k] = who[k] || [n, 0])[1] += v; }
       const debtors = Object.values(who).sort((x, y) => y[1] - x[1]).slice(0, 10), debt = list.reduce((x, b) => x + b.debt, 0), sup = list.reduce((x, b) => x + b.sup, 0);
       const low = list.flatMap(b => b.low.map(l => [...l, b.name])), lowN = list.reduce((x, b) => x + b.lowN, 0);
+      if (!data.proj) page = 'money'; const rem = reminders();   // a computer before 1.2, or a plan without projects
       const time = new Date(sentAt).toLocaleString(loc(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       const seen = b => b.closed ? t('Closed') : b.own ? '' : b.last ? t('data of {t}', { t: new Date(b.last).toLocaleString(loc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : t('nothing received yet');
       body = `<p class="when">${t('Last figures from the computer: {t} ({a})', { t: `<b>${esc(time)}</b>`, a: ago(age) })}</p>
       ${problem === 'offline' ? warn('No internet on this phone. These are the last figures it received.') : problem ? warn('This phone can no longer read the figures. If it lasts, link it again on the computer.') : data.paid === false ? warn('The Business Desk plan has ended. New figures come again when it is renewed.') : age > 65 * 60000 ? warn('The computer has not sent anything for more than an hour. It may be off or without internet.') : ''}
-      ${many ? `<label class="sel">${t('Branch')}<select id="br"><option value="*">${t('All branches')}</option>${data.br.map(b => `<option value="${esc(b.id)}" ${branch === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : ''}
+      ${data.proj ? `<div class="seg"><button type="button" data-pg="money" aria-pressed="${page === 'money'}">${t('Results')}</button><button type="button" data-pg="proj" aria-pressed="${page === 'proj'}">${t('Projects')}${rem.length ? ` <em>${rem.length}</em>` : ''}</button></div>` : ''}
+      ${page === 'proj' ? projectsPage(rem) : `${many ? `<label class="sel">${t('Branch')}<select id="br"><option value="*">${t('All branches')}</option>${data.br.map(b => `<option value="${esc(b.id)}" ${branch === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : ''}
       <div class="tabs">${Object.keys(PER).map(k => `<button type="button" data-p="${k}" aria-pressed="${period === k}">${name(k)}</button>`).join('')}</div>
       <div class="card big"><span>${t('Sales')} · ${esc(one ? day(a) : `${day(a, { day: 'numeric', month: 'short' })} – ${day(z, { day: 'numeric', month: 'short' })}`)}</span><b>${money(s[0])}</b><small>${s[1] === 1 ? t('1 receipt') : t('{n} receipts', { n: num(s[1]) })} · ${t('{n} items sold', { n: num(s[2]) })}</small>
         <div class="grid"><div><span>${t('Profit')}</span><b class="${s[5] < 0 ? 'bad' : 'ok'}">${money(s[5])}</b></div><div><span>${t('Expenses')}</span><b>${money(s[4])}</b></div><div><span>${t(one ? 'Cash in the till' : 'Cash in minus cash out')}</span><b class="${s[3] < 0 ? 'bad' : ''}">${money(s[3])}</b></div>${one ? '' : `<div><span>${t('Sales per day')}</span><b>${money(s[0] / (Math.round((parse(z) - parse(a)) / 864e5) + 1))}</b></div>`}</div></div>
@@ -252,15 +296,19 @@
       <div class="card"><h2>${t('Money received')}</h2>${pays.length ? `<table>${pays.map(([m, v]) => `<tr><td>${esc(t(m))}</td><td class="num">${money(v)}</td></tr>`).join('')}</table>` : `<p class="mute">${t('Nothing received in this period.')}</p>`}</div>
       <div class="card"><h2>${t('Debts')}</h2><table><tr><td><b>${t('Customers owe you')}</b></td><td class="num"><b>${money(debt)}</b></td></tr>${debtors.map(([n, v]) => `<tr><td>${esc(n || t('No name'))}</td><td class="num">${money(v)}</td></tr>`).join('')}<tr><td><b>${t('You owe suppliers')}</b></td><td class="num"><b>${money(sup)}</b></td></tr></table></div>
       <div class="card"><h2>${t('Low stock')}${lowN ? ` (${lowN})` : ''}</h2>${low.length ? `<table>${low.sort((x, y) => x[1] - y[1]).map(([n, q, m, u, b]) => `<tr><td>${esc(n)}${many && branch === '*' ? `<small>${esc(b)}</small>` : ''}</td><td class="num"><b class="${q <= 0 ? 'bad' : ''}">${num(q)}</b> ${esc(t(u))}<small>${t('minimum {n}', { n: num(m) })}</small></td></tr>`).join('')}</table>${lowN > low.length ? `<p class="mute">${t('and {n} more on the computer', { n: lowN - low.length })}</p>` : ''}` : `<p class="mute">${t('No product is low.')}</p>`}</div>
-      <p class="when">${t('Debts and stock are those of the last figures, whatever the period.')}</p>`;
+      <p class="when">${t('Debts and stock are those of the last figures, whatever the period.')}</p>`}`;
     }
     const y = window.scrollY, open = !!$('details[open]'), tx = $('.tabs') ? $('.tabs').scrollLeft : 0; app.innerHTML = head + `<main>${body}${foot}</main>`; if (open && $('details')) $('details').open = true; if ($('.tabs')) $('.tabs').scrollLeft = tx; window.scrollTo(0, y);
     $('#lg').onclick = () => { swapLang(); show(); }; $('#rf').onclick = refresh; $('#lk').onclick = lockNow; $('#fg').onclick = () => forget(show);
+    app.querySelectorAll('[data-w]').forEach(b => { b.style.width = `${b.dataset.w}%`; });   // set here: the page allows no style in the HTML
+    app.querySelectorAll('[data-pg]').forEach(b => { b.onclick = () => { page = b.dataset.pg; show(); window.scrollTo(0, 0); }; });
+    app.querySelectorAll('[data-pj]').forEach(b => { b.onclick = () => { opened = opened === b.dataset.pj ? '' : b.dataset.pj; show(); }; });
+    if ($('#ar')) $('#ar').onclick = () => { allRem = true; show(); };
     if ($('#br')) $('#br').onchange = e => { branch = e.target.value; show(); };
     app.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => { period = b.dataset.p; show(); }; });
     app.querySelectorAll('[data-d]').forEach(b => { const go = () => { if (picked !== b.dataset.d) { picked = b.dataset.d; show(); } }; b.onclick = go; });
   }
-  function lockNow() { me = null; tok = null; data = null; picked = ''; problem = ''; askPin(); window.scrollTo(0, 0); }
+  function lockNow() { me = null; tok = null; data = null; picked = ''; problem = ''; page = 'money'; opened = ''; allRem = false; askPin(); window.scrollTo(0, 0); }
 
   // Back after more than 3 minutes: the PIN is asked again. Otherwise the figures are refreshed.
   document.addEventListener('visibilitychange', () => {
