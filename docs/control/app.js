@@ -1,6 +1,6 @@
 'use strict';
-// Desk Control on the vendor's phone: the clients, requests and payments of the seven products, to look at only. The phone has its
-// own sign-in, which the Firestore rules let read the seven client lists and never write (see "viewers"). Desk Control on the PC
+// Desk Control on the vendor's phone: the clients, requests and payments of all the products, to look at only. The phone has its
+// own sign-in, which the Firestore rules let read the client lists and never write (see "viewers"). Desk Control on the PC
 // lets a phone in and can stop it at any time. What is kept on the phone is locked by the PIN.
 (() => {
   const API = 'AIzaSyCPG_Xa4UKuATlWyWAMBfhJUaRJN_pt8wo', PROJECT = 'hotel-desk-ceb5f';
@@ -56,7 +56,7 @@
     'On the computer, make a new link and open it on this iPhone. It shows you the steps.': "Sur l'ordinateur, faites un nouveau lien et ouvrez-le sur cet iPhone. Il vous montre les étapes.",
     'This month': 'Ce mois',
     'Last month': 'Mois dernier',
-    "Your seven products on your phone": "Vos sept produits sur votre téléphone",
+    "All your products on your phone": "Tous vos produits sur votre téléphone",
     "On the computer, open Desk Control, then My phone → Link a phone. Scan the square with the camera of this phone.": "Sur l'ordinateur, ouvrez Desk Control, puis Mon téléphone → Lier un téléphone. Scannez le carré avec l'appareil photo de ce téléphone.",
     "Open the Desk Control icon and paste the link.": "Ouvrez l'icône Desk Control et collez le lien.",
     "Open the Desk Control icon and type your PIN.": "Ouvrez l'icône Desk Control et tapez votre code PIN.",
@@ -80,7 +80,7 @@
     "All": "Tous",
     "Received this month": "Reçu ce mois-ci",
     "Since the start": "Depuis le début",
-    "The seven products": "Les sept produits",
+    "The products": "Les produits",
     "{n} client(s)": "{n} client(s)",
     "Asks for {p}": "Demande {p}",
     "Nothing to do: no request and no subscription that ends soon.": "Rien à faire : aucune demande et aucun abonnement qui finit bientôt.",
@@ -193,7 +193,7 @@
   let again = () => { };
   function noLink(msg) {
     again = () => noLink(msg);
-    screen(`<h1>${t('Your seven products on your phone')}</h1>${msg ? `<p class="note">${esc(t(msg))}</p>` : ''}<p>${t('On the computer, open Desk Control, then My phone → Link a phone. Scan the square with the camera of this phone.')}</p>
+    screen(`<h1>${t('All your products on your phone')}</h1>${msg ? `<p class="note">${esc(t(msg))}</p>` : ''}<p>${t('On the computer, open Desk Control, then My phone → Link a phone. Scan the square with the camera of this phone.')}</p>
     <form><label>${t('Or paste the link here')}<input name="u" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><div class="err" role="alert"></div><button class="btn">${t('Continue')}</button></form>`);
     $('form').onsubmit = e => { e.preventDefault(); const l = readLink(e.target.u.value); if (!l) { $('.err').textContent = t('This link is not complete. Copy it again.'); return; } choosePin(l); };
   }
@@ -276,7 +276,8 @@
     ['Church Desk', 'chinstalls', { assembly: 'Assembly', parish: 'Parish', head: 'Head Church' }],
     ['School Desk', 'scinstalls', { elementary: 'Elementary', intermediate: 'Intermediate', pro: 'Pro', primary: 'Primary', college: 'College', complex: 'Complex' }],
     ['Cultural Desk', 'cuinstalls', { meeting: 'Meeting', association: 'Association', union: 'Union' }],
-    ['Pharmacy Desk', 'phinstalls', { drugstore: 'Drugstore', pharmacy: 'Pharmacy', plus: 'Pharmacy Plus' }]
+    ['Pharmacy Desk', 'phinstalls', { drugstore: 'Drugstore', pharmacy: 'Pharmacy', plus: 'Pharmacy Plus' }],
+    ['Gym Desk', 'gyinstalls', { small: 'Small Gym', gym: 'Gym', centre: 'Fitness Centre' }]
   ];
   const FIELDS = ['hotelName', 'org', 'town', 'address', 'phone', 'email', 'computerCode', 'appVersion', 'deleted', 'status', 'plan', 'expires', 'requestedPlan', 'requestedAt', 'lastSeen', 'firstSeen', 'subPlan', 'subEnd', 'payments'];
   const V = v => v == null ? null : 'stringValue' in v ? v.stringValue : 'booleanValue' in v ? v.booleanValue : 'integerValue' in v ? Number(v.integerValue) : null;
@@ -342,7 +343,7 @@
       let main;
       if (tab === 'todo') main = `<div class="card big"><span>${t('Received this month')}</span><b>${money(sum(A.filter(x => local(x.at).startsWith(m0))))}</b><div class="grid"><div><span>${t('Requests')}</span><b>${want.length}</b></div><div><span>${t('End within 14 days')}</span><b>${R.filter(r => r.k === 'soon').length}</b></div><div><span>${t('Active')}</span><b>${R.filter(r => r.k === 'ok' || r.k === 'soon').length}</b></div><div><span>${t('Clients')}</span><b>${R.length}</b></div></div></div>
         ${want.length ? `<h2>${t('Requests')}</h2>${cards(want)}` : ''}${soon.length ? `<h2>${t('End within 14 days')}</h2>${cards(soon)}` : ''}${want.length || soon.length ? '' : `<div class="card"><p class="mute">${t('Nothing to do: no request and no subscription that ends soon.')}</p></div>`}
-        <div class="card"><h2>${t('The seven products')}</h2><table>${PRODUCTS.map(p => { const L = R.filter(r => r.p === p); return `<tr><td>${dot(p)}${p[0]}<small>${t('{n} client(s)', { n: L.length })}</small></td><td class="num"><b>${money(sum(A.filter(x => x.p === p && local(x.at).startsWith(m0))))}</b><small>${t('This month')}</small></td></tr>`; }).join('')}</table></div>`;
+        <div class="card"><h2>${t('The products')}</h2><table>${PRODUCTS.map(p => { const L = R.filter(r => r.p === p); return `<tr><td>${dot(p)}${p[0]}<small>${t('{n} client(s)', { n: L.length })}</small></td><td class="num"><b>${money(sum(A.filter(x => x.p === p && local(x.at).startsWith(m0))))}</b><small>${t('This month')}</small></td></tr>`; }).join('')}</table></div>`;
       else if (tab === 'clients') {
         const F = { all: ['All', () => true], req: ['Requests', r => !!r.requestedPlan], soon: ['End within 14 days', r => r.k === 'soon'], on: ['Active', r => r.k === 'ok' || r.k === 'soon'], none: ['No subscription', r => r.k === 'none'], bad: ['Ended', r => r.k === 'bad'] }, base = R.filter(r => !prod || r.p[1] === prod), w = word.trim().toLowerCase();
         const L = base.filter(F[filt][1]).filter(r => !w || [r.hotelName, r.org, r.town, r.address, r.phone, r.email, r.computerCode].join(' ').toLowerCase().includes(w)).sort((a, b) => String(b.firstSeen || '').localeCompare(String(a.firstSeen || '')));
