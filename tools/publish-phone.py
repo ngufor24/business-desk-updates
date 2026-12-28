@@ -3,6 +3,7 @@
 https://hotel-desk-ceb5f.web.app/business/   from docs/
 https://hotel-desk-ceb5f.web.app/hotel/      from docs/hotel/
 https://hotel-desk-ceb5f.web.app/health/     from docs/health/
+https://hotel-desk-ceb5f.web.app/pharmacy/   from docs/pharmacy/
 
 GitHub Pages is not reachable on some mobile networks; Google's servers are.
 Run it in Google Cloud Shell (https://shell.cloud.google.com), signed in with the Google account that owns the
@@ -22,6 +23,7 @@ PAGES = {
     'business': '',
     'hotel': 'hotel/',
     'health': 'health/',
+    'pharmacy': 'pharmacy/',
 }
 CONFIG = {
     'redirects': [{'glob': '/', 'statusCode': 302, 'location': '/business/'}],
