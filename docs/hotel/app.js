@@ -49,6 +49,10 @@
     'Rooms taken tonight': 'Chambres prises cette nuit', 'Rooms taken on the night of {d}': 'Chambres prises la nuit du {d}', '{a} of {b} rooms': '{a} chambres sur {b}', 'Free': 'Libres', 'Stays in house': 'Séjours en cours', 'Arrivals due': 'Arrivées prévues', 'Departures due': 'Départs prévus', 'To be cleaned': 'À nettoyer', 'In maintenance': 'En maintenance',
     'Rooms booked, next 14 nights': 'Chambres réservées, 14 prochaines nuits', 'Nights sold': 'Nuits vendues', '{n} % of the rooms': '{n} % des chambres', 'No room is recorded.': "Aucune chambre n'est enregistrée.", 'Rooms are those of the last figures.': 'Les chambres sont celles des derniers chiffres.',
     'Restaurant': 'Restaurant', 'Bar': 'Bar', 'Hall': 'Salle', 'Gym': 'Gym', 'Pool': 'Piscine', 'Car rental': 'Location de voitures', 'General': 'Général',
+    'Halls': 'Salles', 'Totals': 'Totaux', 'Tickets: {n}': 'Tickets : {n}', 'Bookings: {n}': 'Réservations : {n}', 'Packages sold: {n}': 'Abonnements vendus : {n}', 'Rentals: {n}': 'Locations : {n}',
+    'Right now': 'En ce moment', 'Open tickets': 'Tickets ouverts', 'Bookings in the next 14 days': 'Réservations des 14 prochains jours', 'Active members': 'Membres actifs', 'Vehicles out': 'Véhicules sortis', '{a} of {b} vehicles': '{a} véhicules sur {b}', 'Late returns': 'Retours en retard',
+    'Still to be paid to {d}': 'Reste à payer à {d}', 'Nothing is owed.': 'Rien à payer.', 'Money received per day, last 14 days': 'Argent reçu par jour, 14 derniers jours',
+    'Received from rooms': 'Reçu pour les chambres', 'Figures of each department come with the next Hotel Desk update on the computer.': "Les chiffres de chaque service arrivent avec la prochaine mise à jour de Hotel Desk sur l'ordinateur.",
     'Cash': 'Espèces', 'Bank transfer': 'Virement bancaire', 'Card': 'Carte', 'Cheque': 'Chèque', 'Other': 'Autre'
   };
   const LS = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => localStorage.setItem(k, v), del: k => { try { localStorage.removeItem(k); } catch { } } };
@@ -110,7 +114,7 @@
   }
 
   // ---------- state ----------
-  let me = null, tok = null, data = null, sentAt = 0, problem = '', loading = false, period = 'day', branch = '*', picked = '', hiddenAt = 0, page = 'money';
+  let me = null, tok = null, data = null, sentAt = 0, problem = '', loading = false, period = 'day', branch = '*', picked = '', hiddenAt = 0, page = 'rooms';
   const phoneKind = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? 'Android' : 'Browser'; };
   const isApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const readLink = s => { const m = String(s || '').trim().match(/#p=([0-9a-f]{32})\.([A-Za-z0-9_-]{43})$/); return m ? { id: m[1], key: m[2], url: `${location.origin}${location.pathname}${m[0]}` } : null; };
@@ -253,13 +257,55 @@
   const sel = many => many ? `<label class="sel">${t('Hotel')}<select id="br"><option value="*">${t('All hotels')}</option>${data.br.map(b => `<option value="${esc(b.id)}" ${branch === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : '';
   const each = many => many && branch === '*';   // several hotels shown together: say which one a line belongs to
 
+  // ---------- one department ----------
+  // Pages, in this order: Rooms, then each service, then the totals of the hotel.
+  const SVCS = ['restaurant', 'bar', 'hall', 'gym', 'pool', 'cars'];
+  const TAB = { rooms: 'Rooms', restaurant: 'Restaurant', bar: 'Bar', hall: 'Halls', gym: 'Gym', pool: 'Pool', cars: 'Car rental', money: 'Totals' };
+  const v2 = () => (data.v || 1) >= 2;   // the computer sends each department's own figures since Hotel Desk 3.8
+  const pages = () => ['rooms', ...SVCS.filter(k => !v2() || data.br.some(b => (b.has || []).includes(k) || Object.values(b.dept).some(x => x[k] && (x[k][0] || x[k][1])))), 'money'];
+  const COUNT = { restaurant: 'Tickets: {n}', bar: 'Tickets: {n}', hall: 'Bookings: {n}', gym: 'Packages sold: {n}', pool: 'Packages sold: {n}', cars: 'Rentals: {n}' };
+  // "Today" and "Yesterday" are said only when they are true on this phone too: the last figures may be older.
+  function periodTabs() {
+    const now = ymd(new Date()), fresh = data.today === now;
+    const name = k => !fresh && (k === 'day' || k === 'prev') ? esc(day(range(k)[0])) : !fresh && data.today.slice(0, 7) !== now.slice(0, 7) && (k === 'month' || k === 'last') ? esc(day(range(k)[0], { month: 'long' })) : t(PER[k]);
+    return `<div class="tabs">${Object.keys(PER).map(k => `<button type="button" data-p="${k}" aria-pressed="${period === k}">${name(k)}</button>`).join('')}</div>`;
+  }
+  // [received, spent, count] of one department between two days
+  const deptSum = (list, k, a, z) => { const o = [0, 0, 0]; for (const b of list) for (const d in b.dept) if (d >= a && d <= z && b.dept[d][k]) b.dept[d][k].forEach((v, i) => { if (i < 3) o[i] += v; }); return o; };
+  function deptPage(k, list, many) {
+    const [a, z] = range(period), one = a === z, x = deptSum(list, k, a, z), net = x[0] - x[1], rooms = k === 'rooms', s = rooms ? sumDays(list, a, z) : null;
+    const days = Array.from({ length: 14 }, (_, i) => add(data.today, i - 13)).filter(d => d >= data.from);
+    const span = esc(one ? day(a) : `${day(a, { day: 'numeric', month: 'short' })} – ${day(z, { day: 'numeric', month: 'short' })}`);
+    const small = rooms ? `${t('Check-ins: {n}', { n: num(s[3]) })} · ${t('Nights sold: {n}', { n: num(s[4]) })}` : v2() ? t(COUNT[k], { n: num(x[2]) }) : '';
+    const tot = f => list.reduce((y, b) => y + f(b), 0), now = f => tot(b => v2() && b.now ? f(b.now) || 0 : 0);
+    let live = '';
+    if (!rooms && v2()) {
+      const row = (l, v, cls) => `<tr><td>${t(l)}</td><td class="num"><b class="${cls || ''}">${v}</b></td></tr>`;
+      const cars = [0, 1, 2].map(i => now(n => (n.cars || [])[i]));
+      live = `<div class="card"><h2>${t('Right now')}</h2><table>${k === 'restaurant' || k === 'bar' ? row('Open tickets', num(now(n => n[k])))
+        : k === 'hall' ? row('Bookings in the next 14 days', num(now(n => n.hall))) : k === 'cars' ? row('Vehicles out', t('{a} of {b} vehicles', { a: num(cars[0]), b: num(cars[1]) })) + row('Late returns', num(cars[2]), cars[2] ? 'bad' : '')
+        : row('Active members', num(now(n => n[k])))}</table></div>`;
+    }
+    const owed = rooms ? null : [tot(b => ((b.svcD || {})[k] || [0])[0]), tot(b => ((b.svcD || {})[k] || [0, 0])[1])];
+    const low = rooms ? [] : list.flatMap(b => b.low.filter(l => l[3] === k).map(l => [...l, b.name])).sort((p, q) => p[1] - q[1]);
+    return `${sel(many)}${periodTabs()}
+      <div class="card big"><span>${rooms ? t('Received from rooms') : `${t(TAB[k])} · ${t('Money received')}`} · ${span}</span><b>${money(x[0])}</b>${small ? `<small>${small}</small>` : ''}
+        <div class="grid"><div><span>${t('Net')}</span><b class="${net < 0 ? 'bad' : 'ok'}">${money(net)}</b></div><div><span>${t('Expenses')}</span><b>${money(x[1])}</b></div>${one ? '' : `<div><span>${t('Received per day')}</span><b>${money(x[0] / nDays(a, z))}</b></div>`}</div></div>
+      ${each(many) ? `<div class="card"><h2>${t('Hotels')}</h2><table><tr><th>${t('Hotel')}</th><th class="num">${t('Money received')} / ${t('Net')}</th></tr>${data.br.map(b => { const y = deptSum([b], k, a, z), n = seen(b); return `<tr><td>${esc(b.name)}${n ? `<small>${esc(n)}</small>` : ''}</td><td class="num"><b>${money(y[0])}</b><small class="${y[0] - y[1] < 0 ? 'bad' : ''}">${money(y[0] - y[1])}</small></td></tr>`; }).join('')}</table></div>` : ''}
+      ${live}
+      ${owed && v2() ? `<div class="card"><h2>${t('Still to be paid to {d}', { d: t(TAB[k]) })}</h2>${owed[1] ? `<table><tr><td><b>${owed[1] === 1 ? t('1 bill') : t('{n} bills', { n: num(owed[1]) })}</b></td><td class="num"><b>${money(owed[0])}</b></td></tr></table>` : `<p class="mute">${t('Nothing is owed.')}</p>`}</div>` : ''}
+      ${chart('Money received per day, last 14 days', days, days.map(d => deptSum(list, k, d, d)[0]), money)}
+      ${low.length ? `<div class="card"><h2>${t('Low stock')} (${low.length})</h2><table>${low.map(([n, q, m, , b]) => `<tr><td>${esc(n)}${each(many) ? `<small>${esc(b)}</small>` : ''}</td><td class="num"><b class="${q <= 0 ? 'bad' : ''}">${num(q)}</b><small>${t('minimum {n}', { n: num(m) })}</small></td></tr>`).join('')}</table></div>` : ''}
+      ${!rooms && !v2() ? `<p class="when">${t('Figures of each department come with the next Hotel Desk update on the computer.')}</p>` : ''}`;
+  }
+
   // ---------- rooms ----------
   function roomsPage(list, many) {
     const R = k => list.reduce((x, b) => x + (b.rooms[k] || 0), 0), use = R('use'), occ = R('occ'), pct = n => use ? Math.round(n / use * 100) : 0;
     const days = Array.from({ length: 14 }, (_, i) => add(data.today, i)), next = days.map((_, i) => list.reduce((x, b) => x + (b.next[i] || 0), 0));
     // Nights already slept: until yesterday. Tonight can still change.
     const [m0] = range('month'), [l0, l1] = range('last'), y = add(data.today, -1), sold = (a, z) => { const n = sumDays(list, a, z)[4]; return `<b>${num(n)}</b><small>${t('{n} % of the rooms', { n: use ? Math.round(n / (use * nDays(a, z)) * 100) : 0 })}</small>`; };
-    return `${sel(many)}
+    return `${deptPage('rooms', list, many)}
       <div class="card big"><span>${data.today === ymd(new Date()) ? t('Rooms taken tonight') : t('Rooms taken on the night of {d}', { d: esc(day(data.today)) })}</span><b>${use ? `${pct(occ)} %` : '—'}</b><small>${use ? t('{a} of {b} rooms', { a: num(occ), b: num(use) }) : t('No room is recorded.')}</small><span class="meter"><i data-w="${Math.min(100, pct(occ))}"></i></span>
         <div class="grid"><div><span>${t('Free')}</span><b>${num(Math.max(0, use - occ))}</b></div><div><span>${t('Stays in house')}</span><b>${num(R('inn'))}</b></div><div><span>${t('Arrivals due')}</span><b>${num(R('arr'))}</b></div><div><span>${t('Departures due')}</span><b>${num(R('dep'))}</b></div><div><span>${t('To be cleaned')}</span><b>${num(R('dirty'))}</b></div><div><span>${t('In maintenance')}</span><b>${num(R('mnt'))}</b></div></div></div>
       ${each(many) ? `<div class="card"><h2>${t('Hotels')}</h2><table>${data.br.map(b => { const n = seen(b); return `<tr><td>${esc(b.name)}${n ? `<small>${esc(n)}</small>` : ''}</td><td class="num"><b>${b.rooms.use ? Math.round(b.rooms.occ / b.rooms.use * 100) : 0} %</b><small>${t('{a} of {b} rooms', { a: num(b.rooms.occ), b: num(b.rooms.use) })}</small></td></tr>`; }).join('')}</table></div>` : ''}
@@ -271,9 +317,7 @@
   // ---------- money ----------
   function moneyPage(list, many) {
     const [a, z] = range(period), s = sumDays(list, a, z), one = a === z, net = s[0] - s[1], tot = f => list.reduce((x, b) => x + f(b), 0);
-    // "Today" and "Yesterday" are said only when they are true on this phone too: the last figures may be older.
-    const now = ymd(new Date()), fresh = data.today === now;
-    const name = k => !fresh && (k === 'day' || k === 'prev') ? esc(day(range(k)[0])) : !fresh && data.today.slice(0, 7) !== now.slice(0, 7) && (k === 'month' || k === 'last') ? esc(day(range(k)[0], { month: 'long' })) : t(PER[k]);
+    const fresh = data.today === ymd(new Date());
     const pay = {}, dep = {};
     for (const b of list) {
       for (const d in b.pay) if (d >= a && d <= z) for (const m in b.pay[d]) pay[m] = (pay[m] || 0) + b.pay[d][m];
@@ -287,7 +331,7 @@
     const cl = list.flatMap(b => b.cl.map(c => [...c, b.name])).sort((x, y) => y[0].localeCompare(x[0])).slice(0, 7), yst = add(data.today, -1), open = list.filter(b => b.own && b.cl.length && !b.cl.some(c => c[0] >= yst));
     const low = list.flatMap(b => b.low.map(l => [...l, b.name])).sort((x, y) => x[1] - y[1]), lowN = tot(b => b.lowN);
     return `${sel(many)}
-      <div class="tabs">${Object.keys(PER).map(k => `<button type="button" data-p="${k}" aria-pressed="${period === k}">${name(k)}</button>`).join('')}</div>
+      ${periodTabs()}
       <div class="card big"><span>${t('Money received')} · ${esc(one ? day(a) : `${day(a, { day: 'numeric', month: 'short' })} – ${day(z, { day: 'numeric', month: 'short' })}`)}</span><b>${money(s[0])}</b><small>${t('Check-ins: {n}', { n: num(s[3]) })} · ${t('Nights sold: {n}', { n: num(s[4]) })}</small>
         <div class="grid"><div><span>${t('Net')}</span><b class="${net < 0 ? 'bad' : 'ok'}">${money(net)}</b></div><div><span>${t('Expenses')}</span><b>${money(s[1])}</b></div><div><span>${t(one ? 'Cash of the day' : 'Cash in minus cash out')}</span><b class="${s[2] < 0 ? 'bad' : ''}">${money(s[2])}</b></div>${one ? '' : `<div><span>${t('Received per day')}</span><b>${money(s[0] / nDays(a, z))}</b></div>`}</div></div>
       ${each(many) ? `<div class="card"><h2>${t('Hotels')}</h2><table><tr><th>${t('Hotel')}</th><th class="num">${t('Money received')} / ${t('Net')}</th></tr>${data.br.map(b => { const x = sumDays([b], a, z), n = seen(b); return `<tr><td>${esc(b.name)}${n ? `<small>${esc(n)}</small>` : ''}</td><td class="num"><b>${money(x[0])}</b><small class="${x[0] - x[1] < 0 ? 'bad' : ''}">${money(x[0] - x[1])}</small></td></tr>`; }).join('')}</table></div>` : ''}
@@ -308,18 +352,19 @@
     let body;
     if (!data) body = problem ? warn(problem === 'offline' ? 'No internet. Check the connection and try again.' : 'This phone can no longer read the figures. If it lasts, link it again on the computer.') : `<p class="mute">${t('Waiting for the first figures…')}</p>`;
     else {
-      const many = data.br.length > 1; if (branch !== '*' && !data.br.some(b => b.id === branch)) branch = '*';
+      const many = data.br.length > 1; if (branch !== '*' && !data.br.some(b => b.id === branch)) branch = '*'; if (!pages().includes(page)) page = 'rooms';
       const list = branch === '*' ? data.br : data.br.filter(b => b.id === branch), age = Date.now() - sentAt;
       const time = new Date(sentAt).toLocaleString(loc(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       body = `<p class="when">${t('Last figures from the computer: {t} ({a})', { t: `<b>${esc(time)}</b>`, a: ago(age) })}</p>
       ${problem === 'offline' ? warn('No internet on this phone. These are the last figures it received.') : problem ? warn('This phone can no longer read the figures. If it lasts, link it again on the computer.') : data.paid === false ? warn('The Hotel Desk package has ended. New figures come again when it is renewed.') : age > 65 * 60000 ? warn('The computer has not sent anything for more than an hour. It may be off or without internet.') : ''}
       ${isApp() || LS.get('hdp-noinst') ? '' : `<div class="card" id="inst"><h2>${t('Install on this phone')}</h2><p class="mute">${t('Hotel Desk opens like an app, from its own icon. It uses almost no space.')}</p><div class="two"><button class="btn ghost" type="button" id="in0">${t('Not now')}</button><button class="btn" type="button" id="in1">${t('Install')}</button></div></div>`}
-      <div class="seg"><button type="button" data-pg="money" aria-pressed="${page === 'money'}">${t('Results')}</button><button type="button" data-pg="rooms" aria-pressed="${page === 'rooms'}">${t('Rooms')}</button></div>
-      ${page === 'rooms' ? roomsPage(list, many) : moneyPage(list, many)}`;
+      <nav class="seg" aria-label="${t('Results')}">${pages().map(k => `<button type="button" data-pg="${k}" aria-pressed="${page === k}">${t(TAB[k])}</button>`).join('')}</nav>
+      ${page === 'rooms' ? roomsPage(list, many) : page === 'money' ? moneyPage(list, many) : deptPage(page, list, many)}`;
     }
-    const y = window.scrollY, open = !!$('details[open]'), tx = $('.tabs') ? $('.tabs').scrollLeft : 0; app.innerHTML = head + `<main>${body}${foot}</main>`; if (open && $('details')) $('details').open = true; if ($('.tabs')) $('.tabs').scrollLeft = tx; window.scrollTo(0, y);
+    const y = window.scrollY, open = !!$('details[open]'), tx = $('.tabs') ? $('.tabs').scrollLeft : 0, sx = $('.seg') ? $('.seg').scrollLeft : 0; app.innerHTML = head + `<main>${body}${foot}</main>`; if (open && $('details')) $('details').open = true; if ($('.tabs')) $('.tabs').scrollLeft = tx; if ($('.seg')) { $('.seg').scrollLeft = sx; const on = $('.seg [aria-pressed=true]'); if (on && (on.offsetLeft < $('.seg').scrollLeft || on.offsetLeft + on.offsetWidth > $('.seg').scrollLeft + $('.seg').clientWidth)) on.scrollIntoView({ inline: 'center', block: 'nearest' }); } window.scrollTo(0, y);
     $('#lg').onclick = () => { swapLang(); show(); }; $('#rf').onclick = refresh; $('#lk').onclick = lockNow; $('#fg').onclick = () => forget(show);
     app.querySelectorAll('[data-w]').forEach(b => { b.style.width = `${b.dataset.w}%`; });   // set here: the page allows no style in the HTML
+    const sg = $('.seg'); if (sg) { const fade = () => sg.classList.toggle('more', sg.scrollLeft + sg.clientWidth < sg.scrollWidth - 4); sg.onscroll = fade; fade(); }   // a faded edge: more departments to the right
     app.querySelectorAll('[data-pg]').forEach(b => { b.onclick = () => { page = b.dataset.pg; picked = ''; show(); window.scrollTo(0, 0); }; });
     if ($('#in0')) $('#in0').onclick = () => { hideInstall(); show(); };
     for (const i of ['#in1', '#in2']) if ($(i)) $(i).onclick = () => install(show);
@@ -327,7 +372,7 @@
     app.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => { period = b.dataset.p; show(); }; });
     app.querySelectorAll('[data-d]').forEach(b => { const go = () => { if (picked !== b.dataset.d) { picked = b.dataset.d; show(); } }; b.onclick = go; });
   }
-  function lockNow() { me = null; tok = null; data = null; picked = ''; problem = ''; page = 'money'; askPin(); window.scrollTo(0, 0); }
+  function lockNow() { me = null; tok = null; data = null; picked = ''; problem = ''; page = 'rooms'; askPin(); window.scrollTo(0, 0); }
 
   // Back after more than 3 minutes: the PIN is asked again. Otherwise the figures are refreshed.
   document.addEventListener('visibilitychange', () => {
