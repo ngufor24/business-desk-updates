@@ -4,6 +4,7 @@ https://hotel-desk-ceb5f.web.app/business/   from docs/
 https://hotel-desk-ceb5f.web.app/hotel/      from docs/hotel/
 https://hotel-desk-ceb5f.web.app/health/     from docs/health/
 https://hotel-desk-ceb5f.web.app/pharmacy/   from docs/pharmacy/
+https://hotel-desk-ceb5f.web.app/gym/        from docs/gym/
 https://hotel-desk-ceb5f.web.app/control/    from docs/control/ (Desk Control, the Main Administrator's own page)
 
 GitHub Pages is not reachable on some mobile networks; Google's servers are.
@@ -26,6 +27,7 @@ PAGES = {
     'health': 'health/',
     'pharmacy': 'pharmacy/',
     'control': 'control/',
+    'gym': 'gym/',
 }
 CONFIG = {
     'redirects': [{'glob': '/', 'statusCode': 302, 'location': '/business/'}],
