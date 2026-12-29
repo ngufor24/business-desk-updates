@@ -1,0 +1,2 @@
+{ "name": "Law Desk", "short_name": "Law Desk", "id": "./", "description": "The totals of your firm on your phone", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#f3f5f9", "theme_color": "#7f1d1d",
+  "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }] }
