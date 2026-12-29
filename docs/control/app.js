@@ -277,7 +277,8 @@
     ['School Desk', 'scinstalls', { elementary: 'Elementary', intermediate: 'Intermediate', pro: 'Pro', primary: 'Primary', college: 'College', complex: 'Complex' }],
     ['Cultural Desk', 'cuinstalls', { meeting: 'Meeting', association: 'Association', union: 'Union' }],
     ['Pharmacy Desk', 'phinstalls', { drugstore: 'Drugstore', pharmacy: 'Pharmacy', plus: 'Pharmacy Plus' }],
-    ['Gym Desk', 'gyinstalls', { small: 'Small Gym', gym: 'Gym', centre: 'Fitness Centre' }]
+    ['Gym Desk', 'gyinstalls', { small: 'Small Gym', gym: 'Gym', centre: 'Fitness Centre' }],
+    ['Law Desk', 'lwinstalls', { solo: 'Solo', chambers: 'Chambers', firm: 'Law Firm' }]
   ];
   const FIELDS = ['hotelName', 'org', 'town', 'address', 'phone', 'email', 'computerCode', 'appVersion', 'deleted', 'status', 'plan', 'expires', 'requestedPlan', 'requestedAt', 'lastSeen', 'firstSeen', 'subPlan', 'subEnd', 'payments'];
   const V = v => v == null ? null : 'stringValue' in v ? v.stringValue : 'booleanValue' in v ? v.booleanValue : 'integerValue' in v ? Number(v.integerValue) : null;

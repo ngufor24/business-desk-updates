@@ -64,4 +64,4 @@ main > select, main > input { margin: 0 0 10px; }
 .cl > button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 13px 0; } .cl b { display: block; overflow-wrap: anywhere; } .cl span { display: block; font-size: 14px; color: var(--mute); }
 .cl em { display: block; font-style: normal; font-size: 14px; font-weight: 600; margin-top: 2px; } .cl em.ok { color: var(--ok); } .cl em.soon, .cl em.wait { color: var(--warn); } .cl em.bad, .cl em.none { color: var(--red); }
 .more { padding: 0 0 14px; overflow-wrap: anywhere; } a.btn { text-align: center; text-decoration: none; line-height: 50px; } a.btn.ghost { line-height: 48px; }
-.d0 { background: #2f6fb3; } .d1 { background: #b45309; } .d2 { background: #be3455; } .d3 { background: #6d4bb3; } .d4 { background: #23804f; } .d5 { background: #a13d8f; } .d6 { background: #0f766e; } .d7 { background: #4d7c0f; }
+.d0 { background: #2f6fb3; } .d1 { background: #b45309; } .d2 { background: #be3455; } .d3 { background: #6d4bb3; } .d4 { background: #23804f; } .d5 { background: #a13d8f; } .d6 { background: #0f766e; } .d7 { background: #4d7c0f; } .d8 { background: #57534e; }
