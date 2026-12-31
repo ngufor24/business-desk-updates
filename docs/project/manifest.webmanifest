@@ -1,0 +1,2 @@
+{ "name": "Project Desk", "short_name": "Project Desk", "id": "./", "description": "The totals of your company on your phone", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#f3f5f9", "theme_color": "#9a3412",
+  "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }] }
