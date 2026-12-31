@@ -1,6 +1,6 @@
 'use strict';
-// Project Desk on the owner's phone: a read-only page. It shows TOTALS ONLY: the computer of the company never sends the name of
-// a customer, a project, a place or a person (see figures.js of Project Desk). The totals come sealed with
+// Project Desk on the owner's phone: a read-only page. It shows the totals, the materials, the purchase requests and the calendar of
+// work; the names of people only if the director chose it (see figures.js of Project Desk). Everything comes sealed with
 // a key that is only in the link (after the "#", which a browser never sends) and then on this phone, locked by the PIN.
 (() => {
   const API = 'AIzaSyCPG_Xa4UKuATlWyWAMBfhJUaRJN_pt8wo', PROJECT = 'hotel-desk-ceb5f';
@@ -47,7 +47,13 @@
     'Customers owe': 'Dû par les clients', 'of which late': 'dont en retard', 'Bills not paid in full': 'Factures pas entièrement payées', 'Still to be paid': 'Reste à encaisser', 'Amounts kept back until the end of the guarantee': "Retenues jusqu'à la fin de la garantie",
     'Money out by kind': "Sorties d'argent par nature", 'No money out in this period.': "Aucune sortie d'argent pendant cette période.", 'How customers paid': 'Comment les clients ont payé', 'Nothing received in this period.': 'Rien reçu pendant cette période.',
     'The money now, the projects open and what is owed are those of the last totals, whatever the period.': "L'argent maintenant, les projets ouverts et ce qui est dû sont ceux des derniers totaux, quelle que soit la période.",
-    'Totals only. No customer, no project and no name is sent to this phone.': "Seulement des totaux. Aucun client, aucun projet et aucun nom ne sont envoyés à ce téléphone.",
+'No customer, no price and no pay is sent to this phone. Only this phone can read what it receives.': "Aucun client, aucun prix et aucune paie ne sont envoyés à ce téléphone. Lui seul peut lire ce qu'il reçoit.",
+    'Results': 'Résultats', 'Calendar': 'Calendrier', 'Requests': 'Demandes', 'Calendar of work': 'Calendrier des travaux', 'Purchase requests': "Demandes d'achat",
+    'Update Project Desk on the computer to version 1.1 to see this here.': "Mettez Project Desk à jour sur l'ordinateur (version 1.1) pour voir ceci ici.",
+    'Late': 'En retard', 'Late works ({n})': 'Travaux en retard ({n})', 'Nothing planned this day.': 'Rien de prévu ce jour.', 'Done': 'Fait', 'Nobody yet': 'Personne pour le moment', '1 person': '1 personne', '{n} people': '{n} personnes', 'and {n} more': 'et {n} de plus', 'Site visit': 'Visite de chantier', 'Inspection or test': 'Contrôle ou essai', 'Meeting': 'Réunion', 'Delivery': 'Livraison', 'until {d}': "jusqu'au {d}", 'since {d}': 'depuis le {d}', 'end planned on {d}': 'fin prévue le {d}',
+    'To approve': 'À approuver', 'Approved, to buy': 'Approuvées, à acheter', 'Ordered': 'Commandées', 'Closed in the last 30 days': 'Terminées ces 30 derniers jours', 'Received': 'Reçue', 'Refused': 'Refusée', 'Cancelled': 'Annulée', 'No request open.': 'Aucune demande en cours.', 'To approve a request, use Project Desk on the computer.': "Pour approuver une demande, utilisez Project Desk sur l'ordinateur.", 'For the office': 'Pour le bureau', 'Asked on {d}': 'Demandé le {d}', 'by {n}': 'par {n}', 'needed on {d}': 'nécessaire le {d}', 'delivery on {d}': 'livraison le {d}', 'received: {q}': 'reçu : {q}', '+ {n} more materials': '+ {n} autres articles',
+    'To buy again ({n})': 'À racheter ({n})', 'All the materials ({n})': 'Tout le matériel ({n})', 'Search a material': 'Chercher un matériel', 'lowest quantity: {q}': 'quantité minimale : {q}', 'Value of the store': 'Valeur du magasin', 'No material in the store list.': 'Aucun matériel dans la liste du magasin.', 'Nothing found.': 'Rien trouvé.', 'The first {a} of {b} are shown. See the others on the computer.': "Les {a} premiers sur {b} sont affichés. Voyez les autres sur l'ordinateur.",
+    'bag': 'sac', 'piece': 'pièce', 'metre': 'mètre', 'tonne': 'tonne', 'litre': 'litre', 'bar': 'barre', 'sheet': 'feuille', 'roll': 'rouleau', 'box': 'boîte', 'can': 'bidon', 'lorry load': 'chargement', 'pair': 'paire', 'set': 'jeu', 'bags': 'sacs', 'pieces': 'pièces', 'metres': 'mètres', 'tonnes': 'tonnes', 'litres': 'litres', 'bars': 'barres', 'sheets': 'feuilles', 'rolls': 'rouleaux', 'boxes': 'boîtes', 'cans': 'bidons', 'lorry loads': 'chargements', 'pairs': 'paires', 'sets': 'jeux',
     'Cash': 'Espèces', 'Bank transfer': 'Virement bancaire', 'Cheque': 'Chèque', 'Mobile money': 'Mobile money', 'Other': 'Autre',
     'Materials': 'Matériel', 'Workers': "Main-d'œuvre", 'Subcontractors': 'Sous-traitants', 'Machines and fuel': 'Machines et carburant', 'Transport': 'Transport', 'Permits and taxes': 'Permis et taxes', 'Food and lodging': 'Nourriture et logement', 'Other expenses': 'Autres dépenses', 'Rent': 'Loyer', 'Water, light and internet': 'Eau, électricité et internet', 'Office supplies': 'Fournitures de bureau', 'Bank charges': 'Frais bancaires', 'Salaries, daily pay and leave': 'Salaires, paie journalière et congés', 'Suppliers paid': 'Fournisseurs payés'
   };
@@ -112,7 +118,7 @@
   }
 
   // ---------- state ----------
-  let me = null, tok = null, data = null, sentAt = 0, problem = '', loading = false, period = 'day', picked = '', hiddenAt = 0;
+  let me = null, tok = null, data = null, sentAt = 0, problem = '', loading = false, period = 'day', picked = '', hiddenAt = 0, tab = 'res', calDay = '', find = '';
   const phoneKind = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? 'Android' : 'Browser'; };
   const isApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const readLink = s => { const m = String(s || '').trim().match(/#p=([0-9a-f]{32})\.([A-Za-z0-9_-]{43})$/); return m ? { id: m[1], key: m[2], url: `${location.origin}${location.pathname}${m[0]}` } : null; };
@@ -251,6 +257,42 @@
     <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('Money received in the last 14 days')}"><line x1="0" x2="${W}" y1="${base}" y2="${base}"/>${bars}</svg>
     <details><summary>${t('Show as a list')}</summary><table>${days.map((d, i) => `<tr><td>${esc(day(d))}</td><td class="num">${money(v[i])}</td></tr>`).reverse().join('')}</table></details></div>`;
   }
+  // ---------- calendar of work, purchase requests, materials ----------
+  const MANY = { bag: 'bags', piece: 'pieces', metre: 'metres', tonne: 'tonnes', litre: 'litres', bar: 'bars', sheet: 'sheets', roll: 'rolls', box: 'boxes', can: 'cans', 'lorry load': 'lorry loads', pair: 'pairs', set: 'sets' };
+  const qty = (n, u) => `${num(n)} ${esc(t((n > 1 && MANY[u]) || u))}`, dm = d => esc(day(d, { day: 'numeric', month: 'short' }));
+  const short = (l, k) => l[k].rows.length < l[k].n ? `<p class="when">${t('The first {a} of {b} are shown. See the others on the computer.', { a: num(l[k].rows.length), b: num(l[k].n) })}</p>` : '';
+  const KIND = { visit: 'Site visit', check: 'Inspection or test', meeting: 'Meeting', delivery: 'Delivery' };
+  function work(x, late) {
+    const men = x.w && x.w.length ? esc(x.w.join(', ')) + (x.n > x.w.length ? ` ${t('and {n} more', { n: x.n - x.w.length })}` : '') : x.n ? t(x.n === 1 ? '1 person' : '{n} people', { n: x.n }) : `<span class="bad">${t('Nobody yet')}</span>`;
+    const when = late ? t('end planned on {d}', { d: dm(x.z) }) : [x.h && esc(x.h + (x.i ? ` – ${x.i}` : '')), x.z > calDay ? t('until {d}', { d: dm(x.z) }) : x.a < calDay ? t('since {d}', { d: dm(x.a) }) : ''].filter(Boolean).join(' · ');
+    return `<li><b>${x.d ? '✓ ' : ''}${esc(x.t)}</b>${KIND[x.k] ? ` <small>${t(KIND[x.k])}</small>` : ''}${x.d ? ` <small class="ok">${t('Done')}</small>` : ''}${x.p ? `<span>${esc(x.p)}</span>` : ''}<span>${[when, men].filter(Boolean).join(' · ')}</span></li>`;
+  }
+  function calendar(l) {
+    const { rows, from, to } = l.works, D = []; for (let d = from; d <= to; d = add(d, 1)) D.push(d); if (!D.includes(calDay)) calDay = D[0];
+    const late = rows.filter(x => !x.d && x.z < from), on = d => rows.filter(x => x.a <= d && x.z >= d), today = on(calDay);
+    return `${late.length ? `<div class="card"><h2 class="bad">${t('Late works ({n})', { n: num(late.length) })}</h2><ul class="works">${late.map(x => work(x, true)).join('')}</ul></div>` : ''}
+      <div class="days">${D.map(d => { const n = on(d).length; return `<button type="button" data-cd="${d}" aria-pressed="${d === calDay}"><small>${esc(day(d, { weekday: 'short' }))}</small><b>${Number(d.slice(8))}</b><i>${n || '·'}</i></button>`; }).join('')}</div>
+      <div class="card"><h2>${esc(day(calDay, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>${today.length ? `<ul class="works">${today.map(x => work(x)).join('')}</ul>` : `<p class="mute">${t('Nothing planned this day.')}</p>`}</div>${short(l, 'works')}`;
+  }
+  function requests(l) {
+    const { rows } = l.reqs, ST = { done: 'Received', no: 'Refused', cancel: 'Cancelled' };
+    const one = r => `<li><b>${esc(r.no)} · ${r.p ? esc(r.p) : t('For the office')}</b>${ST[r.st] ? ` <small class="${r.st === 'done' ? 'ok' : 'bad'}">${t(ST[r.st])}</small>` : ''}<span>${[t('Asked on {d}', { d: dm(r.day) }) + (r.by ? ` ${t('by {n}', { n: esc(r.by) })}` : ''), r.need && !ST[r.st] ? `<b class="${r.need < data.today ? 'bad' : ''}">${t('needed on {d}', { d: dm(r.need) })}</b>` : '', r.s && esc(r.s), r.due ? t('delivery on {d}', { d: dm(r.due) }) : ''].filter(Boolean).join(' · ')}</span>
+      <table>${r.l.map(([n, q, u, g]) => `<tr><td>${esc(n)}${g && r.st !== 'done' ? `<small>${t('received: {q}', { q: qty(g, u) })}</small>` : ''}</td><td class="num">${qty(q, u)}</td></tr>`).join('')}</table>${r.more ? `<small>${t('+ {n} more materials', { n: r.more })}</small>` : ''}</li>`;
+    const part = (h, f, c) => { const x = rows.filter(f); return x.length ? `<div class="card"><h2 class="${c || ''}">${t(h)} (${num(x.length)})</h2><ul class="works">${x.map(one).join('')}</ul></div>` : ''; }, closed = rows.filter(r => ST[r.st]);
+    return `${rows.some(r => !ST[r.st]) ? '' : `<div class="card"><p class="mute">✓ ${t('No request open.')}</p></div>`}${part('To approve', r => r.st === 'wait', 'bad')}${part('Approved, to buy', r => r.st === 'ok')}${part('Ordered', r => r.st === 'buy')}
+      ${closed.length ? `<details class="card"><summary>${t('Closed in the last 30 days')} (${num(closed.length)})</summary><ul class="works">${closed.map(one).join('')}</ul></details>` : ''}${short(l, 'reqs')}<p class="when">${t('To approve a request, use Project Desk on the computer.')}</p>`;
+  }
+  const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function materials(l) {
+    const m = l.mats, row = ([n, q, u, min, low], i) => `<tr data-m="${i}"><td>${esc(n)}${min ? `<small>${t('lowest quantity: {q}', { q: qty(min, u) })}</small>` : ''}</td><td class="num"><b class="${low || q <= 0 ? 'bad' : ''}">${qty(q, u)}</b></td></tr>`, low = m.rows.filter(x => x[4]);
+    if (!m.n) return `<div class="card"><p class="mute">${t('No material in the store list.')}</p></div>`;
+    return `<div class="card"><table><tr><td>${t('Value of the store')}</td><td class="num"><b>${money(m.value)}</b></td></tr></table></div>
+      ${low.length ? `<div class="card"><h2 class="bad">${t('To buy again ({n})', { n: num(m.low) })}</h2><table>${low.map(x => row(x, -1)).join('')}</table></div>` : ''}
+      <div class="card"><h2>${t('All the materials ({n})', { n: num(m.n) })}</h2><input id="mq" type="search" autocomplete="off" placeholder="${t('Search a material')}" aria-label="${t('Search a material')}" value="${esc(find)}"><table id="mt">${[...m.rows].sort((a, b) => a[0].localeCompare(b[0], loc())).map(row).join('')}</table><p class="mute" id="mz" hidden>${t('Nothing found.')}</p></div>${short(l, 'mats')}`;
+  }
+  // The search only hides lines: the keyboard of the phone stays open.
+  function sift() { const w = plain(find).split(/\s+/).filter(Boolean); let n = 0; app.querySelectorAll('#mt tr').forEach(r => { const x = plain(r.cells[0].firstChild.textContent), ok = w.every(k => x.includes(k)); r.hidden = !ok; n += ok; }); $('#mz').hidden = n > 0; }
+  const TABS = [['res', 'Results', '▦'], ['cal', 'Calendar', '◷'], ['req', 'Requests', '✎'], ['mat', 'Materials', '▤']];
   function show() {
     again = show;
     const head = `<header><div class="row"><h1>${esc(data ? data.name : 'Project Desk')}</h1><button id="lg" type="button" aria-label="${lang === 'fr' ? 'English' : 'Français'}">${lang === 'fr' ? 'EN' : 'FR'}</button><button id="rf" type="button" aria-label="${t('Refresh')}" ${loading ? 'disabled' : ''}>⟳</button></div></header>`;
@@ -269,8 +311,11 @@
       const time = new Date(sentAt).toLocaleString(loc(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       body = `<p class="when">${t('Last figures from the computer: {t} ({a})', { t: `<b>${esc(time)}</b>`, a: ago(age) })}</p>
       ${problem === 'offline' ? warn('No internet on this phone. These are the last figures it received.') : problem ? warn('This phone can no longer read the figures. If it lasts, link it again on the computer.') : data.paid === false ? warn('The Project Desk plan has ended. New figures come again when it is renewed.') : age > 65 * 60000 ? warn('The computer has not sent anything for more than an hour. It may be off or without internet.') : ''}
-      ${isApp() || LS.get('pjp-noinst') ? '' : `<div class="card" id="inst"><h2>${t('Install on this phone')}</h2><p class="mute">${t('Project Desk opens like an app, from its own icon. It uses almost no space.')}</p><div class="two"><button class="btn ghost" type="button" id="in0">${t('Not now')}</button><button class="btn" type="button" id="in1">${t('Install')}</button></div></div>`}
-      <div class="tabs">${Object.keys(PER).map(k => `<button type="button" data-p="${k}" aria-pressed="${period === k}">${name(k)}</button>`).join('')}</div>
+      ${tab !== 'res' || isApp() || LS.get('pjp-noinst') ? '' : `<div class="card" id="inst"><h2>${t('Install on this phone')}</h2><p class="mute">${t('Project Desk opens like an app, from its own icon. It uses almost no space.')}</p><div class="two"><button class="btn ghost" type="button" id="in0">${t('Not now')}</button><button class="btn" type="button" id="in1">${t('Install')}</button></div></div>`}
+`;
+      const l = data.lists, no = `<div class="card"><p>${t('Update Project Desk on the computer to version 1.1 to see this here.')}</p></div>`, H = { cal: 'Calendar of work', req: 'Purchase requests', mat: 'Materials' };
+      if (tab !== 'res') body += `<h2 class="title">${t(H[tab])}</h2>` + (!l ? no : tab === 'cal' ? calendar(l) : tab === 'req' ? requests(l) : materials(l));
+      else body += `<div class="tabs">${Object.keys(PER).map(k => `<button type="button" data-p="${k}" aria-pressed="${period === k}">${name(k)}</button>`).join('')}</div>
       <div class="card big"><span>${t('Money received')} · ${esc(one ? day(a) : `${day(a, { day: 'numeric', month: 'short' })} – ${day(z, { day: 'numeric', month: 'short' })}`)}</span><b>${money(s[0])}</b>
         <div class="grid"><div><span>${t('Money out')}</span><b>${money(s[1])}</b></div><div><span>${t('Received minus money out')}</span><b class="${res < 0 ? 'bad' : 'ok'}">${money(res)}</b></div><div><span>${t('Billed')}</span><b>${money(s[2])}</b></div>${s[3] ? `<div><span>${t('Other money put in')}</span><b>${money(s[3])}</b></div>` : ''}</div></div>
       <div class="card"><h2>${t('To watch now')}</h2>${look.length ? `<table>${look.map(([k, v]) => line(k, num(v), 'bad')).join('')}</table>` : `<p class="mute">✓ ${t('Nothing to watch now.')}</p>`}</div>
@@ -280,16 +325,23 @@
       <div class="card"><h2>${t('Still to be paid')}</h2><table>${line('Customers owe', money(q.owed))}${q.late ? line('of which late', money(q.late), 'bad') : ''}${line('Bills not paid in full', num(q.owedN))}${q.kept ? line('Amounts kept back until the end of the guarantee', money(q.kept)) : ''}</table></div>
       <div class="card"><h2>${t('Money out by kind')}</h2>${kinds.length ? `<table>${kinds.map(([k, v]) => line(COSTS[k] || 'Other', money(v))).join('')}</table>` : `<p class="mute">${t('No money out in this period.')}</p>`}</div>
       <div class="card"><h2>${t('How customers paid')}</h2>${pays.length ? `<table>${pays.map(([m, v]) => line(WAYS[m] || 'Other', money(v), v < 0 ? 'bad' : '')).join('')}</table>` : none}</div>
-      <p class="when">${t('The money now, the projects open and what is owed are those of the last totals, whatever the period.')}</p><p class="when">🔒 ${t('Totals only. No customer, no project and no name is sent to this phone.')}</p>`;
+      <p class="when">${t('The money now, the projects open and what is owed are those of the last totals, whatever the period.')}</p>`;
+      body += `<p class="when">🔒 ${t('No customer, no price and no pay is sent to this phone. Only this phone can read what it receives.')}</p>`;
     }
-    const y = window.scrollY, open = !!$('details[open]'), tx = $('.tabs') ? $('.tabs').scrollLeft : 0; app.innerHTML = head + `<main>${body}${foot}</main>`; if (open && $('details')) $('details').open = true; if ($('.tabs')) $('.tabs').scrollLeft = tx; window.scrollTo(0, y);
+    const y = window.scrollY, open = !!$('details[open]'), strip = $('.tabs, .days'), tx = strip ? strip.scrollLeft : 0, was = app.dataset.tab, at = $('#mq') && document.activeElement === $('#mq') ? $('#mq').selectionStart : -1;
+    const n = data && data.br[0].now, dot = { req: n && n.reqs, cal: n && n.lateW, mat: data && data.lists && data.lists.mats.low };
+    const nav = data ? `<nav>${TABS.map(([k, h, i]) => `<button type="button" data-t="${k}" aria-pressed="${tab === k}"><i aria-hidden="true">${i}</i>${t(h)}${dot[k] ? `<em>${num(dot[k])}</em>` : ''}</button>`).join('')}</nav>` : '';
+    app.innerHTML = head + `<main>${body}${foot}</main>${nav}`; app.dataset.tab = tab; if (was === tab) { if (open && $('details')) $('details').open = true; if ($('.tabs, .days')) $('.tabs, .days').scrollLeft = tx; } window.scrollTo(0, was === tab ? y : 0);
+    if ($('#mq')) { $('#mq').oninput = e => { find = e.target.value; sift(); }; if (find) sift(); if (at >= 0) { $('#mq').focus(); $('#mq').setSelectionRange(at, at); } }
+    app.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { tab = b.dataset.t; show(); }; });
+    app.querySelectorAll('[data-cd]').forEach(b => { b.onclick = () => { calDay = b.dataset.cd; show(); }; });
     $('#lg').onclick = () => { swapLang(); show(); }; $('#rf').onclick = refresh; $('#lk').onclick = lockNow; $('#fg').onclick = () => forget(show);
     if ($('#in0')) $('#in0').onclick = () => { hideInstall(); show(); };
     for (const i of ['#in1', '#in2']) if ($(i)) $(i).onclick = () => install(show);
     app.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => { period = b.dataset.p; show(); }; });
     app.querySelectorAll('[data-d]').forEach(b => { const go = () => { if (picked !== b.dataset.d) { picked = b.dataset.d; show(); } }; b.onclick = go; });
   }
-  function lockNow() { me = null; tok = null; data = null; picked = ''; problem = ''; askPin(); window.scrollTo(0, 0); }
+  function lockNow() { me = null; tok = null; data = null; picked = ''; problem = ''; tab = 'res'; calDay = ''; find = ''; askPin(); window.scrollTo(0, 0); }
 
   // Back after more than 3 minutes: the PIN is asked again. Otherwise the figures are refreshed.
   document.addEventListener('visibilitychange', () => {
