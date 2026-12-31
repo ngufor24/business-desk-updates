@@ -32,6 +32,7 @@ PAGES = {
     'gym': 'gym/',
     'law': 'law/',
     'church': 'church/',
+    'project': 'project/',
 }
 CONFIG = {
     'redirects': [{'glob': '/', 'statusCode': 302, 'location': '/business/'}],
