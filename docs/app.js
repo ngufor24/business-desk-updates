@@ -42,6 +42,11 @@
     'Planned start': 'Début prévu', 'End date of the project': 'Date de fin du projet', 'Task': 'Tâche', 'Tasks': 'Tâches', 'Invoice {n} not paid: {m}': 'Facture {n} non payée : {m}', 'Over the budget by {m}': 'Budget dépassé de {m}',
     '1 day late': '1 jour de retard', '{n} days late': '{n} jours de retard', 'today': "aujourd'hui", 'tomorrow': 'demain', 'in {n} days': 'dans {n} jours', 'Show all ({n})': 'Tout afficher ({n})',
     'Start': 'Début', 'End': 'Fin', 'starts {d}': 'début {d}', 'ends {d}': 'fin {d}', 'Tasks done: {a}/{b}': 'Tâches faites : {a}/{b}', 'Led by': 'Responsable', 'Budget': 'Budget', 'Spent': 'Dépensé', '{n} % of the budget spent': '{n} % du budget dépensé', 'Agreed price': 'Prix convenu', 'Invoiced': 'Facturé', 'Still owed by the client': 'Reste dû par le client', 'Profit so far': "Bénéfice à ce jour", 'started': 'commencée', 'and {n} more': 'et {n} autres',
+    'Repairs': 'Réparations', 'Alerts': 'Alertes', 'No alert.': 'Aucune alerte.', 'No repair is waiting.': "Aucune réparation en attente.", 'Record them on the computer: Repairs → New repair.': "Enregistrez-les sur l'ordinateur : Réparations → Nouvelle réparation.",
+    'Past the promised date': 'Date promise dépassée', 'Promised for {d}': 'Promis pour {d}', 'Estimate not answered for {n} days': 'Devis sans réponse depuis {n} jours', 'Waiting for parts for {n} days': 'En attente de pièces depuis {n} jours', 'Ready for {n} days, not collected': 'Prêt depuis {n} jours, non retiré',
+    'Ready for pickup': 'Prêt à retirer', 'Waiting for approval': "En attente d'accord", 'Waiting for parts': 'En attente de pièces', 'Repairing': 'En réparation', 'Checking': 'En vérification', 'Dropped off': 'Déposé', 'Not collected': 'Non retirées',
+    'Fault': 'Panne', 'Technician': 'Technicien', 'Promised': 'Promis', 'Price': 'Prix', 'Paid': 'Payé', 'Balance due at pickup': 'Reste à payer au retrait', 'Estimate refused': 'Devis refusé', 'Estimate agreed': 'Devis accepté',
+    'Alerts appear here when you open the page.': 'Les alertes apparaissent ici quand vous ouvrez la page.', 'Every branch is counted.': 'Toutes les agences sont comptées.',
     'Projects count every branch.': 'Les projets comptent toutes les agences.', 'Reminders appear here when you open the page.': "Les rappels apparaissent ici quand vous ouvrez la page.",
     'Today': "Aujourd'hui", 'Yesterday': 'Hier', '7 days': '7 jours', 'This month': 'Ce mois', 'Last month': 'Mois dernier',
     'Branch': 'Agence', 'All branches': 'Toutes les agences', 'Branches': 'Agences', 'Closed': 'Fermée', 'data of {t}': 'données de {t}', 'nothing received yet': 'rien reçu encore',
@@ -284,6 +289,36 @@
     ${data.projN > list.length ? `<p class="when">${t('and {n} more on the computer', { n: data.projN - list.length })}</p>` : ''}
     <p class="when">${data.br.length > 1 ? t('Projects count every branch.') + ' ' : ''}${t('Reminders appear here when you open the page.')}</p>`;
   }
+  // ---------- repairs (1.3) ----------
+  // Same alert rules as the computer (renderer/app.js repAlerts), with the date of this phone.
+  const RST = { received: 'Dropped off', checking: 'Checking', approval: 'Waiting for approval', parts: 'Waiting for parts', repairing: 'Repairing', ready: 'Ready for pickup' };
+  function repAlerts() {
+    const out = [], ago = d => d ? -daysTo(d) : 0;
+    for (const r of data.rep || []) {
+      if (r.st !== 'ready' && r.p && daysTo(r.p) <= 1) out.push({ r, d: r.p, text: daysTo(r.p) < 0 ? t('Past the promised date') : t('Promised for {d}', { d: due(r.p) }), bad: daysTo(r.p) < 0 });
+      if (r.st === 'approval' && ago(r.ak) >= 2) out.push({ r, d: r.ak, text: t('Estimate not answered for {n} days', { n: ago(r.ak) }) });
+      if (r.st === 'parts' && r.ps && ago(r.ps) >= 7) out.push({ r, d: r.ps, text: t('Waiting for parts for {n} days', { n: ago(r.ps) }) });
+      if (r.st === 'ready' && ago(r.rd) >= 3) out.push({ r, d: r.rd, text: t('Ready for {n} days, not collected', { n: ago(r.rd) }), bad: ago(r.rd) >= 90 });
+    }
+    return out.sort((a, b) => (b.bad === true) - (a.bad === true) || String(a.d).localeCompare(String(b.d)));
+  }
+  function repairsPage(al) {
+    const list = data.rep, dm = d => esc(day(d, { day: 'numeric', month: 'short', year: 'numeric' }));
+    const row = r => {
+      const on = opened === 'r' + r.no, bal = r.t - r.pd, late = r.st !== 'ready' && r.p && daysTo(r.p) < 0;
+      const line = [esc(r.c), r.p && r.st !== 'ready' ? `<span class="${late ? 'bad' : ''}">${t('Promised for {d}', { d: dm(r.p) })}</span>` : '', bal > 0 && money(bal)].filter(Boolean).join(' · ');
+      const kv = [['Fault', esc(r.f)], ['Dropped off', r.r && dm(r.r)], ['Promised', r.p && `${dm(r.p)}${r.st !== 'ready' ? `<small class="${late ? 'bad' : ''}">${due(r.p)}</small>` : ''}`], ['Technician', esc(r.tc)], ['Price', r.t && money(r.t)], ['Paid', r.pd && money(r.pd)], ['Balance due at pickup', bal > 0 && `<b>${money(bal)}</b>`], ['Branch', esc(r.b)]].filter(x => x[1]);
+      return `<button type="button" class="pj" data-pj="${esc('r' + r.no)}" aria-expanded="${on}"><b>${esc(r.no)} · ${esc(r.it)}</b><small>${line}</small>${r.ap === 'no' ? `<small class="bad">${t('Estimate refused')}</small>` : ''}</button>
+      ${on ? `<div class="det"><table>${kv.map(([k, v]) => `<tr><td>${t(k)}</td><td class="num">${v}</td></tr>`).join('')}</table></div>` : ''}`;
+    };
+    const group = st => { const l = list.filter(r => r.st === st || (st === 'checking' && r.st === 'received')); return l.length ? `<div class="card"><h2>${t(RST[st])} (${l.length})</h2>${l.map(row).join('')}</div>` : ''; };
+    const shown = allRem ? al : al.slice(0, 8), dueAll = list.reduce((a, r) => a + Math.max(0, r.t - r.pd), 0);
+    return `<div class="card" id="rem"><h2>${t('Alerts')}${al.length ? ` (${al.length})` : ''}</h2>${al.length ? `<table>${shown.map(x => `<tr><td><span class="${x.bad ? 'bad' : ''}">${x.text}</span><small>${esc(x.r.no)} · ${esc(x.r.c)} · ${esc(x.r.it)}</small></td><td class="num">${x.d ? `<small>${dm(x.d)}</small>` : ''}</td></tr>`).join('')}</table>${al.length > shown.length ? `<button class="btn ghost" type="button" id="ar">${t('Show all ({n})', { n: al.length })}</button>` : ''}` : `<p class="mute">${t('No alert.')}</p>`}</div>
+    ${list.length ? `<div class="card big"><span>${t('Not collected')}</span><b>${num(data.repN)}</b><small>${t('Balance due at pickup')}: ${money(dueAll)}</small></div>` : `<div class="card"><p class="mute">${t('No repair is waiting.')} ${t('Record them on the computer: Repairs → New repair.')}</p></div>`}
+    ${['ready', 'approval', 'parts', 'repairing', 'checking'].map(group).join('')}
+    ${data.repN > list.length ? `<p class="when">${t('and {n} more on the computer', { n: data.repN - list.length })}</p>` : ''}
+    <p class="when">${data.br.length > 1 ? t('Every branch is counted.') + ' ' : ''}${t('Alerts appear here when you open the page.')}</p>`;
+  }
   function show() {
     again = show;
     const head = `<header><div class="row"><h1>${esc(data ? data.name : 'Business Desk')}</h1><button id="lg" type="button" aria-label="${lang === 'fr' ? 'English' : 'Français'}">${lang === 'fr' ? 'EN' : 'FR'}</button><button id="rf" type="button" aria-label="${t('Refresh')}" ${loading ? 'disabled' : ''}>⟳</button></div></header>`;
@@ -302,14 +337,14 @@
       const who = {}; for (const b of list) for (const [n, v] of b.debtors) { const k = n.toLowerCase(); (who[k] = who[k] || [n, 0])[1] += v; }
       const debtors = Object.values(who).sort((x, y) => y[1] - x[1]).slice(0, 10), debt = list.reduce((x, b) => x + b.debt, 0), sup = list.reduce((x, b) => x + b.sup, 0);
       const low = list.flatMap(b => b.low.map(l => [...l, b.name])), lowN = list.reduce((x, b) => x + b.lowN, 0);
-      if (!data.proj) page = 'money'; const rem = reminders();   // a computer before 1.2, or a plan without projects
+      if ((page === 'proj' && !data.proj) || (page === 'rep' && !data.rep)) page = 'money'; const rem = data.proj ? reminders() : [], ral = data.rep ? repAlerts() : [];   // a computer before 1.2 (no projects) or 1.3 (no repairs), or a plan without projects
       const time = new Date(sentAt).toLocaleString(loc(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       const seen = b => b.closed ? t('Closed') : b.own ? '' : b.last ? t('data of {t}', { t: new Date(b.last).toLocaleString(loc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : t('nothing received yet');
       body = `<p class="when">${t('Last figures from the computer: {t} ({a})', { t: `<b>${esc(time)}</b>`, a: ago(age) })}</p>
       ${problem === 'offline' ? warn('No internet on this phone. These are the last figures it received.') : problem ? warn('This phone can no longer read the figures. If it lasts, link it again on the computer.') : data.paid === false ? warn('The Business Desk plan has ended. New figures come again when it is renewed.') : age > 65 * 60000 ? warn('The computer has not sent anything for more than an hour. It may be off or without internet.') : ''}
       ${isApp() || LS.get('bdp-noinst') ? '' : `<div class="card" id="inst"><h2>${t('Install on this phone')}</h2><p class="mute">${t('Business Desk opens like an app, from its own icon. It uses almost no space.')}</p><div class="two"><button class="btn ghost" type="button" id="in0">${t('Not now')}</button><button class="btn" type="button" id="in1">${t('Install')}</button></div></div>`}
-      ${data.proj ? `<div class="seg"><button type="button" data-pg="money" aria-pressed="${page === 'money'}">${t('Results')}</button><button type="button" data-pg="proj" aria-pressed="${page === 'proj'}">${t('Projects')}${rem.length ? ` <em>${rem.length}</em>` : ''}</button></div>` : ''}
-      ${page === 'proj' ? projectsPage(rem) : `${many ? `<label class="sel">${t('Branch')}<select id="br"><option value="*">${t('All branches')}</option>${data.br.map(b => `<option value="${esc(b.id)}" ${branch === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : ''}
+      ${data.proj || data.rep ? `<div class="seg"><button type="button" data-pg="money" aria-pressed="${page === 'money'}">${t('Results')}</button>${data.proj ? `<button type="button" data-pg="proj" aria-pressed="${page === 'proj'}">${t('Projects')}${rem.length ? ` <em>${rem.length}</em>` : ''}</button>` : ''}${data.rep ? `<button type="button" data-pg="rep" aria-pressed="${page === 'rep'}">${t('Repairs')}${ral.length ? ` <em>${ral.length}</em>` : ''}</button>` : ''}</div>` : ''}
+      ${page === 'proj' ? projectsPage(rem) : page === 'rep' ? repairsPage(ral) : `${many ? `<label class="sel">${t('Branch')}<select id="br"><option value="*">${t('All branches')}</option>${data.br.map(b => `<option value="${esc(b.id)}" ${branch === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : ''}
       <div class="tabs">${Object.keys(PER).map(k => `<button type="button" data-p="${k}" aria-pressed="${period === k}">${name(k)}</button>`).join('')}</div>
       <div class="card big"><span>${t('Sales')} · ${esc(one ? day(a) : `${day(a, { day: 'numeric', month: 'short' })} – ${day(z, { day: 'numeric', month: 'short' })}`)}</span><b>${money(s[0])}</b><small>${s[1] === 1 ? t('1 receipt') : t('{n} receipts', { n: num(s[1]) })} · ${t('{n} items sold', { n: num(s[2]) })}</small>
         <div class="grid"><div><span>${t('Profit')}</span><b class="${s[5] < 0 ? 'bad' : 'ok'}">${money(s[5])}</b></div><div><span>${t('Expenses')}</span><b>${money(s[4])}</b></div><div><span>${t(one ? 'Cash in the till' : 'Cash in minus cash out')}</span><b class="${s[3] < 0 ? 'bad' : ''}">${money(s[3])}</b></div>${one ? '' : `<div><span>${t('Sales per day')}</span><b>${money(s[0] / (Math.round((parse(z) - parse(a)) / 864e5) + 1))}</b></div>`}</div></div>
@@ -328,6 +363,7 @@
     if ($('#in0')) $('#in0').onclick = () => { hideInstall(); show(); };
     for (const i of ['#in1', '#in2']) if ($(i)) $(i).onclick = () => install(show);
     if ($('#ar')) $('#ar').onclick = () => { allRem = true; show(); };
+    app.querySelectorAll('[data-pg]').forEach(b => { const o = b.onclick; b.onclick = () => { allRem = false; o(); }; });
     if ($('#br')) $('#br').onchange = e => { branch = e.target.value; show(); };
     app.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => { period = b.dataset.p; show(); }; });
     app.querySelectorAll('[data-d]').forEach(b => { const go = () => { if (picked !== b.dataset.d) { picked = b.dataset.d; show(); } }; b.onclick = go; });
